@@ -20,6 +20,24 @@ class GildedRoseTest(unittest.TestCase):
             [(1, 9), (0, 8), (-1, 6), (-2, 4)],
         )
 
+    def test_conjured_item_quality_decreases_twice_as_fast(self):
+        self.assert_item_states(
+            Item("Conjured Mana Cake", 2, 10),
+            [(1, 8), (0, 6), (-1, 2), (-2, 0)],
+        )
+
+    def test_conjured_item_quality_never_drops_below_zero(self):
+        self.assert_item_states(
+            Item("Conjured Mana Cake", 0, 3),
+            [(-1, 0), (-2, 0)],
+        )
+
+    def test_conjured_item_with_negative_quality_is_clamped_to_zero(self):
+        self.assert_item_states(
+            Item("Conjured Mana Cake", 2, -3),
+            [(1, 0)],
+        )
+
     def test_aged_brie_quality_increases_twice_after_sell_by_date(self):
         self.assert_item_states(
             Item("Aged Brie", 1, 48),

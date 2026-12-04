@@ -3,6 +3,7 @@
 AGED_BRIE = "Aged Brie"
 BACKSTAGE_PASSES = "Backstage passes to a TAFKAL80ETC concert"
 SULFURAS = "Sulfuras, Hand of Ragnaros"
+CONJURED = "Conjured Mana Cake"
 
 MAX_QUALITY = 50
 MIN_QUALITY = 0
@@ -59,6 +60,20 @@ class BackstagePassUpdater(ItemUpdater):
         item.quality = MIN_QUALITY
 
 
+class ConjuredUpdater(ItemUpdater):
+    def update(self, item):
+        item.quality = max(MIN_QUALITY, item.quality)
+        super().update(item)
+
+    def update_quality(self, item):
+        self._decrease_quality(item)
+        self._decrease_quality(item)
+
+    def update_expired_quality(self, item):
+        self._decrease_quality(item)
+        self._decrease_quality(item)
+
+
 class SulfurasUpdater(ItemUpdater):
     def update(self, item):
         pass
@@ -69,6 +84,7 @@ class GildedRose(object):
     _updaters = {
         AGED_BRIE: AgedBrieUpdater(),
         BACKSTAGE_PASSES: BackstagePassUpdater(),
+        CONJURED: ConjuredUpdater(),
         SULFURAS: SulfurasUpdater(),
     }
 
