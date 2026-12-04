@@ -13,33 +13,40 @@ FIVE_DAYS_OR_LESS = 6
 EXPIRED_SELL_IN = 0
 
 
-class GildedRose(object):
-
-    def __init__(self, items):
-        self.items = items
-
-    def update_quality(self):
-        for item in self.items:
-            self._update_item(item)
-
-    def _update_item(self, item):
-        self._update_quality(item)
-        self._update_sell_in(item)
-        self._update_expired_item_if_needed(item)
-
-    def _update_quality(self, item):
-        if item.name == AGED_BRIE:
-            self._increase_quality(item)
-        elif item.name == BACKSTAGE_PASSES:
-            self._update_backstage_pass_quality(item)
-        elif item.name != SULFURAS:
-            self._decrease_quality(item)
-
-    def _update_expired_item_if_needed(self, item):
+class ItemUpdater:
+    def update(self, item):
+        self.update_quality(item)
+        item.sell_in -= SELL_IN_STEP
         if item.sell_in < EXPIRED_SELL_IN:
-            self._update_expired_item(item)
+            self.update_expired_quality(item)
 
-    def _update_backstage_pass_quality(self, item):
+    def update_quality(self, item):
+        self._decrease_quality(item)
+
+    def update_expired_quality(self, item):
+        self._decrease_quality(item)
+
+    @staticmethod
+    def _increase_quality(item):
+        if item.quality < MAX_QUALITY:
+            item.quality += QUALITY_STEP
+
+    @staticmethod
+    def _decrease_quality(item):
+        if item.quality > MIN_QUALITY:
+            item.quality -= QUALITY_STEP
+
+
+class AgedBrieUpdater(ItemUpdater):
+    def update_quality(self, item):
+        self._increase_quality(item)
+
+    def update_expired_quality(self, item):
+        self._increase_quality(item)
+
+
+class BackstagePassUpdater(ItemUpdater):
+    def update_quality(self, item):
         self._increase_quality(item)
 
         if item.sell_in < TEN_DAYS_OR_LESS:
@@ -48,25 +55,30 @@ class GildedRose(object):
         if item.sell_in < FIVE_DAYS_OR_LESS:
             self._increase_quality(item)
 
-    def _update_sell_in(self, item):
-        if item.name != SULFURAS:
-            item.sell_in -= SELL_IN_STEP
+    def update_expired_quality(self, item):
+        item.quality = MIN_QUALITY
 
-    def _update_expired_item(self, item):
-        if item.name == AGED_BRIE:
-            self._increase_quality(item)
-        elif item.name == BACKSTAGE_PASSES:
-            item.quality = MIN_QUALITY
-        elif item.name != SULFURAS:
-            self._decrease_quality(item)
 
-    def _increase_quality(self, item):
-        if item.quality < MAX_QUALITY:
-            item.quality += QUALITY_STEP
+class SulfurasUpdater(ItemUpdater):
+    def update(self, item):
+        pass
 
-    def _decrease_quality(self, item):
-        if item.quality > MIN_QUALITY:
-            item.quality -= QUALITY_STEP
+
+class GildedRose(object):
+    _default_updater = ItemUpdater()
+    _updaters = {
+        AGED_BRIE: AgedBrieUpdater(),
+        BACKSTAGE_PASSES: BackstagePassUpdater(),
+        SULFURAS: SulfurasUpdater(),
+    }
+
+    def __init__(self, items):
+        self.items = items
+
+    def update_quality(self):
+        for item in self.items:
+            updater = self._updaters.get(item.name, self._default_updater)
+            updater.update(item)
 
 
 class Item:
