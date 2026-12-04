@@ -9,83 +9,77 @@ MAX_QUALITY = 50
 MIN_QUALITY = 0
 QUALITY_STEP = 1
 SELL_IN_STEP = 1
-TEN_DAYS_OR_LESS = 11
-FIVE_DAYS_OR_LESS = 6
+TEN_DAYS_THRESHOLD = 10
+FIVE_DAYS_THRESHOLD = 5
 EXPIRED_SELL_IN = 0
+CONJURED_QUALITY_CHANGE = -2 * QUALITY_STEP
 
 
 class ItemUpdater:
+    def __init__(
+        self,
+        quality_change=-QUALITY_STEP,
+        sell_in_change=SELL_IN_STEP,
+        quality_after_expiration=None,
+        clamp_quality_to_minimum=False,
+    ):
+        self.quality_change = quality_change
+        self.sell_in_change = sell_in_change
+        self.quality_after_expiration = quality_after_expiration
+        self.clamp_quality_to_minimum = clamp_quality_to_minimum
+
     def update(self, item):
-        self.update_quality(item)
-        item.sell_in -= SELL_IN_STEP
+        if self.clamp_quality_to_minimum:
+            item.quality = max(MIN_QUALITY, item.quality)
+
+        quality_change = self._quality_change(item)
+        self._change_quality(item, quality_change)
+        item.sell_in -= self.sell_in_change
+
         if item.sell_in < EXPIRED_SELL_IN:
-            self.update_expired_quality(item)
+            self._update_expired_quality(item, quality_change)
 
-    def update_quality(self, item):
-        self._decrease_quality(item)
+    def _quality_change(self, item):
+        return self.quality_change
 
-    def update_expired_quality(self, item):
-        self._decrease_quality(item)
-
-    @staticmethod
-    def _increase_quality(item):
-        if item.quality < MAX_QUALITY:
-            item.quality += QUALITY_STEP
+    def _update_expired_quality(self, item, quality_change):
+        if self.quality_after_expiration is not None:
+            item.quality = self.quality_after_expiration
+        else:
+            self._change_quality(item, quality_change)
 
     @staticmethod
-    def _decrease_quality(item):
-        if item.quality > MIN_QUALITY:
-            item.quality -= QUALITY_STEP
-
-
-class AgedBrieUpdater(ItemUpdater):
-    def update_quality(self, item):
-        self._increase_quality(item)
-
-    def update_expired_quality(self, item):
-        self._increase_quality(item)
+    def _change_quality(item, change):
+        for _ in range(abs(change)):
+            if change > 0 and item.quality < MAX_QUALITY:
+                item.quality += QUALITY_STEP
+            elif change < 0 and item.quality > MIN_QUALITY:
+                item.quality -= QUALITY_STEP
 
 
 class BackstagePassUpdater(ItemUpdater):
-    def update_quality(self, item):
-        self._increase_quality(item)
+    def __init__(self):
+        super().__init__(quality_after_expiration=MIN_QUALITY)
 
-        if item.sell_in < TEN_DAYS_OR_LESS:
-            self._increase_quality(item)
-
-        if item.sell_in < FIVE_DAYS_OR_LESS:
-            self._increase_quality(item)
-
-    def update_expired_quality(self, item):
-        item.quality = MIN_QUALITY
-
-
-class ConjuredUpdater(ItemUpdater):
-    def update(self, item):
-        item.quality = max(MIN_QUALITY, item.quality)
-        super().update(item)
-
-    def update_quality(self, item):
-        self._decrease_quality(item)
-        self._decrease_quality(item)
-
-    def update_expired_quality(self, item):
-        self._decrease_quality(item)
-        self._decrease_quality(item)
+    def _quality_change(self, item):
+        change = QUALITY_STEP
+        if item.sell_in <= TEN_DAYS_THRESHOLD:
+            change += QUALITY_STEP
+        if item.sell_in <= FIVE_DAYS_THRESHOLD:
+            change += QUALITY_STEP
+        return change
 
 
-class SulfurasUpdater(ItemUpdater):
-    def update(self, item):
-        pass
-
-
-class GildedRose(object):
+class GildedRose:
     _default_updater = ItemUpdater()
     _updaters = {
-        AGED_BRIE: AgedBrieUpdater(),
+        AGED_BRIE: ItemUpdater(quality_change=QUALITY_STEP),
         BACKSTAGE_PASSES: BackstagePassUpdater(),
-        CONJURED: ConjuredUpdater(),
-        SULFURAS: SulfurasUpdater(),
+        CONJURED: ItemUpdater(
+            quality_change=CONJURED_QUALITY_CHANGE,
+            clamp_quality_to_minimum=True,
+        ),
+        SULFURAS: ItemUpdater(quality_change=0, sell_in_change=0),
     }
 
     def __init__(self, items):
